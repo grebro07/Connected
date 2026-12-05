@@ -1,0 +1,69 @@
+{
+  "expo": {
+    "name": "Connected",
+    "slug": "Connected",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "connected",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "icon": "./assets/images/icon.png",
+      "supportsTablet": true,
+      "bundleIdentifier": "com.example.connected",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundColor": "#6650A4"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.example.connected"
+    },
+    "web": {
+      "expo": {
+        "name": "Deine App",
+        "slug": "deine-app",
+        "version": "1.0.0",
+        "web": {
+          "bundler": "metro",
+          "output": "static",
+          "favicon": "./assets/favicon.png",
+          "lang": "de",
+          "shortName": "App",
+          "description": "Meine tolle App",
+          "themeColor": "#ffffff",
+          "display": "standalone" 
+        }
+      }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#6650A4",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "4db2b7a1-a34d-4bac-80ae-aac76978cd02"
+      }
+    }
+  }
+}
