@@ -1,7 +1,5 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { NavigationContainer } from '@react-navigation/native';
 import { addMonths, differenceInDays, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isToday, startOfMonth, startOfWeek } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { ResizeMode, Video } from 'expo-av';
@@ -9,14 +7,14 @@ import * as Device from 'expo-device';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
 import * as Notifications from 'expo-notifications';
-import { motion } from 'framer-motion';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   FlatList,
   Image,
   ImageBackground,
   Modal,
+  PanResponder,
   ScrollView,
   StyleSheet,
   Switch,
@@ -25,160 +23,6 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
-
-/**
- * Calendar Component with Internal Swipe
- * Handles switching between months/weeks within the grid.
- */
-const CalendarPage = () => {
-  const [viewDate, setViewDate] = useState(new Date());
-
-  const changeMonth = (direction) => {
-    const newDate = new Date(viewDate);
-    newDate.setMonth(viewDate.getMonth() + direction);
-    setViewDate(newDate);
-  };
-
-  return (
-    <div style={styles.content}>
-      <h1>Kalender</h1>
-      <p>{viewDate.toLocaleString('default', { month: 'long', year: 'numeric' })}</p>
-      
-      {/* Calendar Grid with Swipe Detection */}
-      <motion.div 
-        style={styles.calendarGrid}
-        drag="x"
-        dragConstraints={{ left: 0, right: 0 }}
-        onDragEnd={(e, { offset, velocity }) => {
-          const swipe = swipeConfidenceThreshold(offset.x, velocity.x);
-          if (swipe < -swipePower) {
-            changeMonth(1); // Swipe left -> Next Month
-          } else if (swipe > swipePower) {
-            changeMonth(-1); // Swipe right -> Prev Month
-          }
-        }}
-      >
-        {/* Placeholder for Calendar Grid Items */}
-        <div style={styles.gridPlaceholder}>
-          {[...Array(31)].map((_, i) => (
-            <div key={i} style={styles.gridCell}>{i + 1}</div>
-          ))}
-        </div>
-      </motion.div>
-      <p style={{fontSize: '12px', color: '#888'}}>Swipe im Grid für nächsten Monat</p>
-    </div>
-  );
-};
-
-const StartPage = () => (
-  <div style={styles.content}>
-    <h1>Startseite</h1>
-    <p>Willkommen zurück!</p>
-  </div>
-);
-
-const NotesPage = () => (
-  <div style={styles.content}>
-    <h1>Notizen</h1>
-    <textarea style={styles.textarea} placeholder="Schreibe etwas..." />
-  </div>
-);
-
-const SettingsPage = () => (
-  <div style={styles.content}>
-    <h1>Einstellungen</h1>
-  </div>
-);
-
-/**
- * Animation & Swipe Utilities
- */
-const swipeConfidenceThreshold = (offset, velocity) => Math.abs(offset) * velocity;
-const swipePower = 10000;
-
-const pageVariants = {
-  enter: (direction) => ({
-    x: direction > 0 ? 1000 : -1000,
-    opacity: 0
-  }),
-  center: {
-    zIndex: 1,
-    x: 0,
-    opacity: 1
-  },
-  exit: (direction) => ({
-    zIndex: 0,
-    x: direction < 0 ? 1000 : -1000,
-    opacity: 0
-  })
-};
-
-const styles = {
-  container: {
-    width: '100%',
-    height: '100dvh',
-    overflow: 'hidden',
-    position: 'relative',
-    backgroundColor: '#F2F2F7',
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-  },
-  pageWrapper: {
-    position: 'absolute',
-    width: '100%',
-    height: '100%',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  content: {
-    width: '90%',
-    maxWidth: '400px',
-    height: '80%',
-    backgroundColor: 'white',
-    borderRadius: '20px',
-    padding: '20px',
-    boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
-    textAlign: 'center'
-  },
-  calendarGrid: {
-    marginTop: '20px',
-    padding: '10px',
-    backgroundColor: '#FAFAFA',
-    borderRadius: '12px',
-    cursor: 'grab'
-  },
-  gridPlaceholder: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(7, 1fr)',
-    gap: '5px'
-  },
-  gridCell: {
-    padding: '10px 0',
-    fontSize: '14px',
-    border: '1px solid #EEE'
-  },
-  navDots: {
-    position: 'absolute',
-    bottom: '40px',
-    left: '50%',
-    transform: 'translateX(-50%)',
-    display: 'flex',
-    gap: '8px'
-  },
-  dot: {
-    width: '8px',
-    height: '8px',
-    borderRadius: '50%',
-    transition: 'background-color 0.3s'
-  },
-  textarea: {
-    width: '100%',
-    height: '150px',
-    padding: '10px',
-    borderRadius: '8px',
-    border: '1px solid #DDD'
-  }
-};
 
 // --- CONFIG & CONSTANTS ---
 const RELATIONSHIP_START = new Date(2025, 11, 6); // Dec 6, 2025
@@ -215,40 +59,45 @@ const getCategoryColor = (catName) => CATEGORIES.find(c => c.name === catName)?.
 
 // --- SCREENS ---
 
-function HomeScreen({ onViewMilestones, latestFotm, quotes }) {
+function HomeScreen({ onViewMilestones, latestFotm, quotes, onOpenSettings }) {
   const daysTogether = differenceInDays(new Date(), RELATIONSHIP_START);
   const randomQuote = useMemo(() => quotes.length > 0 ? quotes[Math.floor(Math.random() * quotes.length)] : null, [quotes]);
 
   return (
-    <ScrollView contentContainerStyle={styles.scrollContainer}>
-      <View style={styles.homeHeader}>
-        <Text style={styles.title}>Eure gemeinsame Zeit</Text>
-        <Text style={styles.subtitle}>Seit dem 06.12.2025</Text>
-        <Text style={styles.counter}>{daysTogether} Tage</Text>
-        <TouchableOpacity style={styles.button} onPress={onViewMilestones}>
-          <Text style={styles.buttonText}>Meilensteine ansehen</Text>
-        </TouchableOpacity>
+    <View style={styles.flex1}>
+      <View style={styles.screenHeader}>
+        <Text style={styles.screenHeaderTitle}>Home</Text>
+        <TouchableOpacity onPress={onOpenSettings}><MaterialIcons name="settings" size={24} /></TouchableOpacity>
       </View>
-
-      {latestFotm && (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Flower of the Month:</Text>
-          <Image source={{ uri: latestFotm.uri }} style={styles.fotmImage} />
+      <ScrollView contentContainerStyle={styles.scrollContainer}>
+        <View style={styles.homeHeader}>
+          <Text style={styles.title}>Eure gemeinsame Zeit</Text>
+          <Text style={styles.subtitle}>Seit dem 06.12.2025</Text>
+          <Text style={styles.counter}>{daysTogether} Tage</Text>
+          <TouchableOpacity style={styles.button} onPress={onViewMilestones}>
+            <Text style={styles.buttonText}>Meilensteine ansehen</Text>
+          </TouchableOpacity>
         </View>
-      )}
 
-      {randomQuote && (
-        <View style={styles.quoteCard}>
-          <Text style={styles.quoteLabel}>Zitat des Tages</Text>
-          <Text style={styles.quoteText}>"{randomQuote.text}"</Text>
-        </View>
-      )}
-    </ScrollView>
+        {latestFotm && (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Flower of the Month:</Text>
+            <Image source={{ uri: latestFotm.uri }} style={styles.fotmImage} />
+          </View>
+        )}
+
+        {randomQuote && (
+          <View style={styles.quoteCard}>
+            <Text style={styles.quoteLabel}>Zitat des Tages</Text>
+            <Text style={styles.quoteText}>"{randomQuote.text}"</Text>
+          </View>
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
-function CalendarScreen({ events, onAddEvent, onDeleteEvent }) {
-  const [viewMode, setViewMode] = useState('month'); // 'month' | 'week'
+function CalendarScreen({ events, onAddEvent, onDeleteEvent, onOpenSettings }) {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(null);
 
@@ -260,13 +109,24 @@ function CalendarScreen({ events, onAddEvent, onDeleteEvent }) {
 
   const allEvents = [...events, ...fixedEvents];
 
+  // Month Swipe Handler
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gestureState) => Math.abs(gestureState.dx) > 20,
+      onPanResponderRelease: (_, gestureState) => {
+        if (gestureState.dx > 50) setCurrentDate(addMonths(currentDate, -1));
+        else if (gestureState.dx < -50) setCurrentDate(addMonths(currentDate, 1));
+      },
+    })
+  ).current;
+
   const renderMonth = () => {
     const start = startOfWeek(startOfMonth(currentDate), { weekStartsOn: 1 });
     const end = endOfWeek(endOfMonth(currentDate), { weekStartsOn: 1 });
     const days = eachDayOfInterval({ start, end });
 
     return (
-      <View style={styles.calendarGrid}>
+      <View style={styles.calendarGrid} {...panResponder.panHandlers}>
         {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(d => (
           <Text key={d} style={styles.dayHeader}>{d}</Text>
         ))}
@@ -296,7 +156,11 @@ function CalendarScreen({ events, onAddEvent, onDeleteEvent }) {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={styles.flex1}>
+      <View style={styles.screenHeader}>
+        <Text style={styles.screenHeaderTitle}>Kalender</Text>
+        <TouchableOpacity onPress={onOpenSettings}><MaterialIcons name="settings" size={24} /></TouchableOpacity>
+      </View>
       <View style={styles.calendarControls}>
         <TouchableOpacity onPress={() => setCurrentDate(addMonths(currentDate, -1))}>
           <MaterialIcons name="keyboard-arrow-left" size={32} />
@@ -313,6 +177,7 @@ function CalendarScreen({ events, onAddEvent, onDeleteEvent }) {
       </View>
       
       {renderMonth()}
+      <Text style={styles.hintText}>Swipe im Kalender für nächsten Monat</Text>
 
       {selectedDate && (
         <Modal transparent visible={!!selectedDate} animationType="slide">
@@ -374,9 +239,132 @@ function AddEventForm({ onAdd }) {
   );
 }
 
-// --- MAIN APP COMPONENT ---
+function NoteScreen({ notes, onAdd, onDelete, onOpenSettings }) {
+  const [showQuotes, setShowQuotes] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [noteText, setNoteText] = useState('');
+  const [noteTitle, setNoteTitle] = useState('');
 
-const Tab = createBottomTabNavigator();
+  const filtered = notes.filter(n => n.isQuote === showQuotes);
+
+  return (
+    <View style={styles.flex1}>
+      <View style={styles.screenHeader}>
+        <Text style={styles.screenHeaderTitle}>Notizen & Zitate</Text>
+        <TouchableOpacity onPress={onOpenSettings}><MaterialIcons name="settings" size={24} /></TouchableOpacity>
+      </View>
+      <View style={styles.tabRow}>
+        <TouchableOpacity style={[styles.tab, !showQuotes && styles.activeTab]} onPress={() => setShowQuotes(false)}>
+          <Text>Notizen</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.tab, showQuotes && styles.activeTab]} onPress={() => setShowQuotes(true)}>
+          <Text>Zitate</Text>
+        </TouchableOpacity>
+      </View>
+      <FlatList 
+        data={filtered}
+        keyExtractor={item => item.id.toString()}
+        contentContainerStyle={{ paddingHorizontal: 15 }}
+        renderItem={({ item }) => (
+          <TouchableOpacity style={styles.noteCard} onLongPress={() => Alert.alert('Löschen', 'Notiz löschen?', [
+            { text: 'Abbrechen' }, { text: 'Löschen', onPress: () => onDelete(item.id) }
+          ])}>
+            {!item.isQuote && <Text style={styles.bold}>{item.title}</Text>}
+            <Text>{item.text}</Text>
+          </TouchableOpacity>
+        )}
+      />
+      <TouchableOpacity style={styles.fab} onPress={() => setModalOpen(true)}>
+        <MaterialIcons name="add" size={30} color="white" />
+      </TouchableOpacity>
+
+      <Modal visible={modalOpen} animationType="fade" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.calendarModal}>
+            <Text style={styles.bold}>{showQuotes ? 'Neues Zitat' : 'Neue Notiz'}</Text>
+            {!showQuotes && <TextInput placeholder="Titel" style={styles.input} onChangeText={setNoteTitle} />}
+            <TextInput placeholder="Text" style={[styles.input, { height: 100 }]} multiline onChangeText={setNoteText} />
+            <View style={styles.rowBetween}>
+              <TouchableOpacity style={styles.button} onPress={() => {
+                onAdd({ title: noteTitle, text: noteText, isQuote: showQuotes });
+                setModalOpen(false);
+              }}>
+                <Text style={styles.buttonText}>Speichern</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setModalOpen(false)}><Text>Abbrechen</Text></TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+function GalleryScreen({ items, onAdd, onDelete, onOpenSettings }) {
+  const [folder, setFolder] = useState('Alles');
+  const [preview, setPreview] = useState(null);
+  const folders = ['Alles', 'FotM', 'Urlaub', 'Dates'];
+
+  const filtered = items.filter(i => folder === 'Alles' || i.folder === folder);
+
+  return (
+    <View style={styles.flex1}>
+      <View style={styles.screenHeader}>
+        <Text style={styles.screenHeaderTitle}>Galerie</Text>
+        <TouchableOpacity onPress={onOpenSettings}><MaterialIcons name="settings" size={24} /></TouchableOpacity>
+      </View>
+      <View style={{ padding: 15 }}>
+        <ScrollView horizontal style={{ maxHeight: 50, marginVertical: 10 }}>
+          {folders.map(f => (
+            <TouchableOpacity key={f} style={[styles.chip, folder === f && styles.activeTab]} onPress={() => setFolder(f)}>
+              <Text>{f}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+        <TouchableOpacity style={styles.button} onPress={() => onAdd(folder)}>
+          <Text style={styles.buttonText}>Medien hinzufügen</Text>
+        </TouchableOpacity>
+      </View>
+      <FlatList 
+        data={filtered}
+        numColumns={2}
+        keyExtractor={item => item.id.toString()}
+        renderItem={({ item }) => (
+          <TouchableOpacity style={styles.galleryItem} onPress={() => setPreview(item)}>
+            {item.type === 'video' ? (
+              <View style={styles.videoPlaceholder}><MaterialIcons name="play-circle-filled" size={40} color="white" /></View>
+            ) : (
+              <Image source={{ uri: item.uri }} style={styles.full} />
+            )}
+          </TouchableOpacity>
+        )}
+      />
+      {preview && (
+        <Modal visible={!!preview} transparent>
+          <View style={styles.fullBlack}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity onPress={() => setPreview(null)}><MaterialIcons name="close" size={30} color="white" /></TouchableOpacity>
+              <View style={{ flexDirection: 'row' }}>
+                <TouchableOpacity onPress={async () => {
+                  await MediaLibrary.saveToLibraryAsync(preview.uri);
+                  Alert.alert('Gespeichert');
+                }} style={{ marginRight: 20 }}><MaterialIcons name="file-download" size={30} color="white" /></TouchableOpacity>
+                <TouchableOpacity onPress={() => { onDelete(preview.id); setPreview(null); }}><MaterialIcons name="delete" size={30} color="white" /></TouchableOpacity>
+              </View>
+            </View>
+            {preview.type === 'video' ? (
+              <Video source={{ uri: preview.uri }} useNativeControls resizeMode={ResizeMode.CONTAIN} style={styles.full} isLooping />
+            ) : (
+              <Image source={{ uri: preview.uri }} style={styles.full} resizeMode="contain" />
+            )}
+          </View>
+        </Modal>
+      )}
+    </View>
+  );
+}
+
+// --- MAIN APP COMPONENT ---
 
 export default function App() {
   const [bgType, setBgType] = useState('Standard');
@@ -387,6 +375,10 @@ export default function App() {
   const [gallery, setGallery] = useState([]);
   const [showMilestones, setShowMilestones] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+
+  // Global Navigation State
+  const pages = ["Kalender", "Start", "Notizen", "Galerie"];
+  const [currentPage, setCurrentPage] = useState("Start");
 
   useEffect(() => {
     loadData();
@@ -418,7 +410,7 @@ export default function App() {
       const { status } = await Notifications.requestPermissionsAsync();
       if (status !== 'granted') Alert.alert('Fehler', 'Benachrichtigungen sind deaktiviert.');
     }
-    await MediaLibrary.requestPermissionsAsync();
+    try { await MediaLibrary.requestPermissionsAsync(); } catch (e) {}
   };
 
   const scheduleTask = async (enabled) => {
@@ -458,7 +450,7 @@ export default function App() {
       const newItems = result.assets.map(a => ({
         id: Date.now() + Math.random(),
         uri: a.uri,
-        type: a.type,
+        type: a.type || 'image',
         folder,
         timestamp: Date.now()
       }));
@@ -475,54 +467,83 @@ export default function App() {
     return null;
   };
 
+  const handleScreenSwipe = (direction) => {
+    const currentIndex = pages.indexOf(currentPage);
+    if (direction === 'left' && currentIndex < pages.length - 1) {
+      setCurrentPage(pages[currentIndex + 1]);
+    } else if (direction === 'right' && currentIndex > 0) {
+      setCurrentPage(pages[currentIndex - 1]);
+    }
+  };
+
+  // Global PanResponder for Screen Switching (only active when not swiping inside specific components)
+  const screenPanResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gestureState) => Math.abs(gestureState.dx) > 80 && Math.abs(gestureState.dy) < 30,
+      onPanResponderRelease: (_, gestureState) => {
+        if (gestureState.dx > 100) handleScreenSwipe('right');
+        else if (gestureState.dx < -100) handleScreenSwipe('left');
+      },
+    })
+  ).current;
+
+  const renderCurrentScreen = () => {
+    switch (currentPage) {
+      case 'Kalender':
+        return <CalendarScreen 
+          events={events} 
+          onAddEvent={(e) => { const n = [...events, e]; setEvents(n); saveData(EVENTS_KEY, n); }} 
+          onDeleteEvent={(id) => { const n = events.filter(e => e.id !== id); setEvents(n); saveData(EVENTS_KEY, n); }}
+          onOpenSettings={() => setShowSettings(true)}
+        />;
+      case 'Start':
+        return <HomeScreen 
+          onViewMilestones={() => setShowMilestones(true)} 
+          latestFotm={gallery.filter(i => i.folder === 'FotM').sort((a,b) => b.timestamp - a.timestamp)[0]}
+          quotes={notes.filter(n => n.isQuote)}
+          onOpenSettings={() => setShowSettings(true)}
+        />;
+      case 'Notizen':
+        return <NoteScreen notes={notes} onAdd={handleAddNote} onDelete={handleDeleteNote} onOpenSettings={() => setShowSettings(true)} />;
+      case 'Galerie':
+        return <GalleryScreen items={gallery} onAdd={handleAddGallery} onDelete={(id) => {
+           const n = gallery.filter(i => i.id !== id); setGallery(n); saveData(GALLERY_KEY, n);
+        }} onOpenSettings={() => setShowSettings(true)} />;
+      default:
+        return null;
+    }
+  };
+
   return (
-    <NavigationContainer>
+    <View style={styles.mainContainer} {...screenPanResponder.panHandlers}>
       <ImageBackground source={getBgSource()} style={styles.fullBg} resizeMode="cover">
-        <Tab.Navigator
-          screenOptions={({ route }) => ({
-            tabBarIcon: ({ color, size }) => {
-              let iconName = route.name === 'Kalender' ? 'date-range' : 
-                             route.name === 'Start' ? 'home' :
-                             route.name === 'Notizen' ? 'edit' : 'collections';
-              return <MaterialIcons name={iconName} size={size} color={color} />;
-            },
-            tabBarActiveTintColor: PRIMARY_PINK,
-            tabBarInactiveTintColor: 'gray',
-            tabBarStyle: { backgroundColor: PASTEL_PINK },
-            headerStyle: { backgroundColor: PASTEL_PINK },
-            headerRight: () => (
-              <TouchableOpacity onPress={() => setShowSettings(true)} style={{ marginRight: 15 }}>
-                <MaterialIcons name="settings" size={24} />
-              </TouchableOpacity>
-            )
-          })}
-        >
-          <Tab.Screen name="Kalender">
-            {() => <CalendarScreen 
-              events={events} 
-              onAddEvent={(e) => { const n = [...events, e]; setEvents(n); saveData(EVENTS_KEY, n); }} 
-              onDeleteEvent={(id) => { const n = events.filter(e => e.id !== id); setEvents(n); saveData(EVENTS_KEY, n); }}
-            />}
-          </Tab.Screen>
-          <Tab.Screen name="Start">
-            {() => <HomeScreen 
-              onViewMilestones={() => setShowMilestones(true)} 
-              latestFotm={gallery.filter(i => i.folder === 'FotM').sort((a,b) => b.timestamp - a.timestamp)[0]}
-              quotes={notes.filter(n => n.isQuote)}
-            />}
-          </Tab.Screen>
-          <Tab.Screen name="Notizen">
-            {() => <NoteScreen notes={notes} onAdd={handleAddNote} onDelete={handleDeleteNote} />}
-          </Tab.Screen>
-          <Tab.Screen name="Galerie">
-            {() => <GalleryScreen items={gallery} onAdd={handleAddGallery} onDelete={(id) => {
-               const n = gallery.filter(i => i.id !== id); setGallery(n); saveData(GALLERY_KEY, n);
-            }} />}
-          </Tab.Screen>
-        </Tab.Navigator>
+        <View style={styles.contentWrapper}>
+          {renderCurrentScreen()}
+        </View>
+
+        {/* Navigation Dots (Visual Indicator for Swipe) */}
+        <View style={styles.navDots}>
+          {pages.map((p) => (
+            <View key={p} style={[styles.dotIndicator, currentPage === p && styles.activeDot]} />
+          ))}
+        </View>
+
+        {/* Bottom Tab Bar */}
+        <View style={styles.bottomBar}>
+          {pages.map((p) => (
+            <TouchableOpacity key={p} style={styles.tabItem} onPress={() => setCurrentPage(p)}>
+              <MaterialIcons 
+                name={p === 'Kalender' ? 'date-range' : p === 'Start' ? 'home' : p === 'Notizen' ? 'edit' : 'collections'} 
+                size={24} 
+                color={currentPage === p ? PRIMARY_PINK : 'gray'} 
+              />
+              <Text style={[styles.tabText, { color: currentPage === p ? PRIMARY_PINK : 'gray' }]}>{p}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       </ImageBackground>
 
-      {/* Settings Modal */}
+      {/* Modals for Settings & Milestones */}
       <Modal visible={showSettings} animationType="slide">
         <View style={styles.settingsPage}>
           <View style={styles.modalHeader}>
@@ -560,7 +581,6 @@ export default function App() {
         </View>
       </Modal>
 
-      {/* Milestones Modal */}
       <Modal visible={showMilestones} animationType="slide">
         <View style={styles.container}>
            <View style={styles.modalHeader}>
@@ -570,6 +590,7 @@ export default function App() {
           <FlatList 
             data={[1, 3, 6, 9, 12, 18, 24, 30, 36, 42, 48, 54, 60]} 
             keyExtractor={item => item.toString()}
+            contentContainerStyle={{ padding: 15 }}
             renderItem={({ item }) => {
               const target = addMonths(RELATIONSHIP_START, item);
               const diff = differenceInDays(target, new Date());
@@ -586,127 +607,16 @@ export default function App() {
           />
         </View>
       </Modal>
-    </NavigationContainer>
-  );
-}
-
-function NoteScreen({ notes, onAdd, onDelete }) {
-  const [showQuotes, setShowQuotes] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [noteText, setNoteText] = useState('');
-  const [noteTitle, setNoteTitle] = useState('');
-
-  const filtered = notes.filter(n => n.isQuote === showQuotes);
-
-  return (
-    <View style={styles.container}>
-      <View style={styles.tabRow}>
-        <TouchableOpacity style={[styles.tab, !showQuotes && styles.activeTab]} onPress={() => setShowQuotes(false)}>
-          <Text>Notizen</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.tab, showQuotes && styles.activeTab]} onPress={() => setShowQuotes(true)}>
-          <Text>Zitate</Text>
-        </TouchableOpacity>
-      </View>
-      <FlatList 
-        data={filtered}
-        keyExtractor={item => item.id.toString()}
-        renderItem={({ item }) => (
-          <TouchableOpacity style={styles.noteCard} onLongPress={() => Alert.alert('Löschen', 'Notiz löschen?', [
-            { text: 'Abbrechen' }, { text: 'Löschen', onPress: () => onDelete(item.id) }
-          ])}>
-            {!item.isQuote && <Text style={styles.bold}>{item.title}</Text>}
-            <Text>{item.text}</Text>
-          </TouchableOpacity>
-        )}
-      />
-      <TouchableOpacity style={styles.fab} onPress={() => setModalOpen(true)}>
-        <MaterialIcons name="add" size={30} color="white" />
-      </TouchableOpacity>
-
-      <Modal visible={modalOpen} animationType="fade" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.calendarModal}>
-            <Text style={styles.bold}>{showQuotes ? 'Neues Zitat' : 'Neue Notiz'}</Text>
-            {!showQuotes && <TextInput placeholder="Titel" style={styles.input} onChangeText={setNoteTitle} />}
-            <TextInput placeholder="Text" style={[styles.input, { height: 100 }]} multiline onChangeText={setNoteText} />
-            <View style={styles.rowBetween}>
-              <TouchableOpacity style={styles.button} onPress={() => {
-                onAdd({ title: noteTitle, text: noteText, isQuote: showQuotes });
-                setModalOpen(false);
-              }}>
-                <Text style={styles.buttonText}>Speichern</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => setModalOpen(false)}><Text>Abbrechen</Text></TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-    </View>
-  );
-}
-
-function GalleryScreen({ items, onAdd, onDelete }) {
-  const [folder, setFolder] = useState('Alles');
-  const [preview, setPreview] = useState(null);
-  const folders = ['Alles', 'FotM', 'Urlaub', 'Dates'];
-
-  const filtered = items.filter(i => folder === 'Alles' || i.folder === folder);
-
-  return (
-    <View style={styles.container}>
-      <ScrollView horizontal style={{ maxHeight: 50, marginVertical: 10 }}>
-        {folders.map(f => (
-          <TouchableOpacity key={f} style={[styles.chip, folder === f && styles.activeTab]} onPress={() => setFolder(f)}>
-            <Text>{f}</Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-      <TouchableOpacity style={styles.button} onPress={() => onAdd(folder)}>
-        <Text style={styles.buttonText}>Medien hinzufügen</Text>
-      </TouchableOpacity>
-      <FlatList 
-        data={filtered}
-        numColumns={2}
-        keyExtractor={item => item.id.toString()}
-        renderItem={({ item }) => (
-          <TouchableOpacity style={styles.galleryItem} onPress={() => setPreview(item)}>
-            {item.type === 'video' ? (
-              <View style={styles.videoPlaceholder}><MaterialIcons name="play-circle-filled" size={40} color="white" /></View>
-            ) : (
-              <Image source={{ uri: item.uri }} style={styles.full} />
-            )}
-          </TouchableOpacity>
-        )}
-      />
-      {preview && (
-        <Modal visible={!!preview} transparent>
-          <View style={styles.fullBlack}>
-            <View style={styles.modalHeader}>
-              <TouchableOpacity onPress={() => setPreview(null)}><MaterialIcons name="close" size={30} color="white" /></TouchableOpacity>
-              <TouchableOpacity onPress={async () => {
-                await MediaLibrary.saveToLibraryAsync(preview.uri);
-                Alert.alert('Gespeichert');
-              }}><MaterialIcons name="file-download" size={30} color="white" /></TouchableOpacity>
-              <TouchableOpacity onPress={() => { onDelete(preview.id); setPreview(null); }}><MaterialIcons name="delete" size={30} color="white" /></TouchableOpacity>
-            </View>
-            {preview.type === 'video' ? (
-              <Video source={{ uri: preview.uri }} useNativeControls resizeMode={ResizeMode.CONTAIN} style={styles.full} isLooping />
-            ) : (
-              <Image source={{ uri: preview.uri }} style={styles.full} resizeMode="contain" />
-            )}
-          </View>
-        </Modal>
-      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  text: { color: 'red' }, 
+  mainContainer: { flex: 1, backgroundColor: 'white' },
+  flex1: { flex: 1 },
   fullBg: { flex: 1 },
-  container: { flex: 1, padding: 15 },
+  contentWrapper: { flex: 1 },
+  container: { flex: 1 },
   scrollContainer: { padding: 20, alignItems: 'center' },
   full: { width: '100%', height: '100%' },
   fullBlack: { flex: 1, backgroundColor: 'black' },
@@ -722,11 +632,11 @@ const styles = StyleSheet.create({
   quoteCard: { width: '100%', backgroundColor: PASTEL_PINK, borderRadius: 15, padding: 20, alignItems: 'center' },
   quoteLabel: { color: PRIMARY_PINK, fontWeight: 'bold', marginBottom: 5 },
   quoteText: { fontStyle: 'italic', fontSize: 18, textAlign: 'center' },
-  calendarControls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 10 },
+  calendarControls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 10, backgroundColor: 'rgba(255,255,255,0.5)' },
   monthTitle: { fontSize: 20, fontWeight: 'bold' },
   todayBtn: { borderWidth: 1, borderColor: PRIMARY_PINK, paddingHorizontal: 10, borderRadius: 5, marginTop: 5 },
   todayBtnText: { color: PRIMARY_PINK, fontSize: 12 },
-  calendarGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 },
+  calendarGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10, padding: 10, backgroundColor: 'rgba(255,255,255,0.7)', borderRadius: 20, marginHorizontal: 10 },
   dayHeader: { width: '14.28%', textAlign: 'center', fontWeight: 'bold', paddingBottom: 5 },
   dayCell: { width: '14.28%', aspectRatio: 1, borderBottomWidth: 0.5, borderColor: '#eee', alignItems: 'center', justifyContent: 'center' },
   todayCell: { backgroundColor: '#FFF0F5', borderRadius: 5, borderWidth: 1, borderColor: PRIMARY_PINK },
@@ -743,18 +653,27 @@ const styles = StyleSheet.create({
   closeBtn: { alignSelf: 'center', marginTop: 20 },
   addForm: { marginTop: 20, borderTopWidth: 1, borderColor: '#eee', paddingTop: 10 },
   input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 10, marginVertical: 5 },
-  chip: { paddingHorizontal: 15, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: '#ccc', marginRight: 8, height: 35 },
-  tabRow: { flexDirection: 'row', marginBottom: 10 },
+  chip: { paddingHorizontal: 15, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: '#ccc', marginRight: 8, height: 35, backgroundColor: 'white' },
+  tabRow: { flexDirection: 'row', padding: 15 },
   tab: { flex: 1, padding: 10, alignItems: 'center', borderBottomWidth: 2, borderColor: 'transparent' },
   activeTab: { borderColor: PRIMARY_PINK, backgroundColor: PASTEL_PINK },
-  noteCard: { backgroundColor: 'white', padding: 15, borderRadius: 10, marginVertical: 5, elevation: 2 },
-  fab: { position: 'absolute', bottom: 20, right: 20, backgroundColor: PRIMARY_PINK, width: 60, height: 60, borderRadius: 30, justifyContent: 'center', alignItems: 'center', elevation: 5 },
+  noteCard: { backgroundColor: 'rgba(255,255,255,0.9)', padding: 15, borderRadius: 10, marginVertical: 5, elevation: 2 },
+  fab: { position: 'absolute', bottom: 90, right: 20, backgroundColor: PRIMARY_PINK, width: 60, height: 60, borderRadius: 30, justifyContent: 'center', alignItems: 'center', elevation: 5 },
   galleryItem: { width: '48%', aspectRatio: 1, margin: '1%', borderRadius: 10, overflow: 'hidden' },
   videoPlaceholder: { flex: 1, backgroundColor: '#444', justifyContent: 'center', alignItems: 'center' },
-  settingsPage: { flex: 1, padding: 20, paddingTop: 50 },
+  settingsPage: { flex: 1, padding: 20, paddingTop: 50, backgroundColor: 'white' },
   modalHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, justifyContent: 'space-between', paddingHorizontal: 10 },
-  settingOpt: { padding: 15, borderRadius: 10, borderWidth: 1, borderColor: '#ccc', marginVertical: 5 },
+  settingOpt: { padding: 15, borderRadius: 10, borderWidth: 1, borderColor: '#ccc', marginVertical: 5, backgroundColor: 'white' },
   activeOpt: { borderColor: PRIMARY_PINK, backgroundColor: PASTEL_PINK },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 15 },
   milestoneCard: { padding: 15, borderRadius: 10, backgroundColor: '#f0f0f0', marginVertical: 5 },
+  screenHeader: { height: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, backgroundColor: PASTEL_PINK, paddingTop: 10 },
+  screenHeaderTitle: { fontWeight: 'bold', fontSize: 20 },
+  hintText: { textAlign: 'center', fontSize: 12, color: 'gray', marginTop: 10 },
+  bottomBar: { height: 80, flexDirection: 'row', backgroundColor: 'white', borderTopWidth: 1, borderColor: '#eee', paddingBottom: 20 },
+  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  tabText: { fontSize: 10, marginTop: 4 },
+  navDots: { flexDirection: 'row', justifyContent: 'center', position: 'absolute', bottom: 90, width: '100%' },
+  dotIndicator: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(0,0,0,0.2)', marginHorizontal: 4 },
+  activeDot: { backgroundColor: PRIMARY_PINK, width: 20 },
 });
