@@ -9,7 +9,7 @@ import * as Device from 'expo-device';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
 import * as Notifications from 'expo-notifications';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -27,66 +27,45 @@ import {
 } from 'react-native';
 
 /**
- * Main App Container
- * Handles global swipe between "Start", "Notizen", and other sections.
+ * Calendar Component with Internal Swipe
+ * Handles switching between months/weeks within the grid.
  */
-const App = () => {
-  const pages = ['Start', 'Notizen', 'Kalender', 'Einstellungen'];
-  const [currentPageIndex, setCurrentPageIndex] = useState(0);
+const CalendarPage = () => {
+  const [viewDate, setViewDate] = useState(new Date());
 
-  const paginate = (newDirection) => {
-    const nextIndex = currentPageIndex + newDirection;
-    if (nextIndex >= 0 && nextIndex < pages.length) {
-      setCurrentPageIndex(nextIndex);
-    }
+  const changeMonth = (direction) => {
+    const newDate = new Date(viewDate);
+    newDate.setMonth(viewDate.getMonth() + direction);
+    setViewDate(newDate);
   };
 
   return (
-    <div style={styles.container}>
-      <AnimatePresence initial={false} custom={currentPageIndex}>
-        <motion.div
-          key={pages[currentPageIndex]}
-          custom={currentPageIndex}
-          variants={pageVariants}
-          initial="enter"
-          animate="center"
-          exit="exit"
-          transition={{
-            x: { type: "spring", stiffness: 300, damping: 30 },
-            opacity: { duration: 0.2 }
-          }}
-          drag="x"
-          dragConstraints={{ left: 0, right: 0 }}
-          dragElastic={1}
-          onDragEnd={(e, { offset, velocity }) => {
-            const swipe = swipeConfidenceThreshold(offset.x, velocity.x);
-            if (swipe < -swipePower) {
-              paginate(1);
-            } else if (swipe > swipePower) {
-              paginate(-1);
-            }
-          }}
-          style={styles.pageWrapper}
-        >
-          {pages[currentPageIndex] === 'Start' && <StartPage />}
-          {pages[currentPageIndex] === 'Notizen' && <NotesPage />}
-          {pages[currentPageIndex] === 'Kalender' && <CalendarPage />}
-          {pages[currentPageIndex] === 'Einstellungen' && <SettingsPage />}
-        </motion.div>
-      </AnimatePresence>
-
-      {/* Navigation Dots */}
-      <div style={styles.navDots}>
-        {pages.map((_, i) => (
-          <div 
-            key={i} 
-            style={{
-              ...styles.dot, 
-              backgroundColor: i === currentPageIndex ? '#007AFF' : '#CCC'
-            }} 
-          />
-        ))}
-      </div>
+    <div style={styles.content}>
+      <h1>Kalender</h1>
+      <p>{viewDate.toLocaleString('default', { month: 'long', year: 'numeric' })}</p>
+      
+      {/* Calendar Grid with Swipe Detection */}
+      <motion.div 
+        style={styles.calendarGrid}
+        drag="x"
+        dragConstraints={{ left: 0, right: 0 }}
+        onDragEnd={(e, { offset, velocity }) => {
+          const swipe = swipeConfidenceThreshold(offset.x, velocity.x);
+          if (swipe < -swipePower) {
+            changeMonth(1); // Swipe left -> Next Month
+          } else if (swipe > swipePower) {
+            changeMonth(-1); // Swipe right -> Prev Month
+          }
+        }}
+      >
+        {/* Placeholder for Calendar Grid Items */}
+        <div style={styles.gridPlaceholder}>
+          {[...Array(31)].map((_, i) => (
+            <div key={i} style={styles.gridCell}>{i + 1}</div>
+          ))}
+        </div>
+      </motion.div>
+      <p style={{fontSize: '12px', color: '#888'}}>Swipe im Grid für nächsten Monat</p>
     </div>
   );
 };
