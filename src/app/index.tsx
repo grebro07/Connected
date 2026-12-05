@@ -703,6 +703,8 @@ function GalleryScreen({ items, onAdd, onDelete }) {
 }
 
 const styles = StyleSheet.create({
+  container: { flex: 1 },
+  text: { color: 'red' }, 
   fullBg: { flex: 1 },
   container: { flex: 1, padding: 15 },
   scrollContainer: { padding: 20, alignItems: 'center' },
