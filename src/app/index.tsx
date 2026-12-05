@@ -26,6 +26,71 @@ import {
   View
 } from 'react-native';
 
+/**
+ * Main App Container
+ * Handles global swipe between "Start", "Notizen", and other sections.
+ */
+const App = () => {
+  const pages = ['Start', 'Notizen', 'Kalender', 'Einstellungen'];
+  const [currentPageIndex, setCurrentPageIndex] = useState(0);
+
+  const paginate = (newDirection) => {
+    const nextIndex = currentPageIndex + newDirection;
+    if (nextIndex >= 0 && nextIndex < pages.length) {
+      setCurrentPageIndex(nextIndex);
+    }
+  };
+
+  return (
+    <div style={styles.container}>
+      <AnimatePresence initial={false} custom={currentPageIndex}>
+        <motion.div
+          key={pages[currentPageIndex]}
+          custom={currentPageIndex}
+          variants={pageVariants}
+          initial="enter"
+          animate="center"
+          exit="exit"
+          transition={{
+            x: { type: "spring", stiffness: 300, damping: 30 },
+            opacity: { duration: 0.2 }
+          }}
+          drag="x"
+          dragConstraints={{ left: 0, right: 0 }}
+          dragElastic={1}
+          onDragEnd={(e, { offset, velocity }) => {
+            const swipe = swipeConfidenceThreshold(offset.x, velocity.x);
+            if (swipe < -swipePower) {
+              paginate(1);
+            } else if (swipe > swipePower) {
+              paginate(-1);
+            }
+          }}
+          style={styles.pageWrapper}
+        >
+          {pages[currentPageIndex] === 'Start' && <StartPage />}
+          {pages[currentPageIndex] === 'Notizen' && <NotesPage />}
+          {pages[currentPageIndex] === 'Kalender' && <CalendarPage />}
+          {pages[currentPageIndex] === 'Einstellungen' && <SettingsPage />}
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Navigation Dots */}
+      <div style={styles.navDots}>
+        {pages.map((_, i) => (
+          <div 
+            key={i} 
+            style={{
+              ...styles.dot, 
+              backgroundColor: i === currentPageIndex ? '#007AFF' : '#CCC'
+            }} 
+          />
+        ))}
+      </div>
+    </div>
+  );
+};
+
 // --- CONFIG & CONSTANTS ---
 const RELATIONSHIP_START = new Date(2025, 11, 6); // Dec 6, 2025
 const PREFS_KEY = 'connected_prefs';
@@ -219,223 +284,6 @@ function AddEventForm({ onAdd }) {
     </View>
   );
 }
-/**
- * Main App Container
- * Handles global swipe between "Start", "Notizen", and other sections.
- */
-const App = () => {
-  const pages = ["Kalender", "Start", "Notizen", "Galerie"];
-  const [currentPage, setCurrentPage] = useState("Start");
-
-  const paginate = (newDirection) => {
-    const nextIndex = currentPageIndex + newDirection;
-    if (nextIndex >= 0 && nextIndex < pages.length) {
-      setCurrentPageIndex(nextIndex);
-    }
-  };
-  return (
-    <div style={styles.container}>
-      <AnimatePresence initial={false} custom={currentPageIndex}>
-        <motion.div
-          key={pages[currentPageIndex]}
-          custom={currentPageIndex}
-          variants={pageVariants}
-          initial="enter"
-          animate="center"
-          exit="exit"
-          transition={{
-            x: { type: "spring", stiffness: 300, damping: 30 },
-            opacity: { duration: 0.2 }
-          }}
-          drag="x"
-          dragConstraints={{ left: 0, right: 0 }}
-          dragElastic={1}
-          onDragEnd={(e, { offset, velocity }) => {
-            const swipe = swipeConfidenceThreshold(offset.x, velocity.x);
-            if (swipe < -swipePower) {
-              paginate(1);
-            } else if (swipe > swipePower) {
-              paginate(-1);
-            }
-          }}
-          style={styles.pageWrapper}
-        >
-          {pages[currentPageIndex] === 'Start' && <StartPage />}
-          {pages[currentPageIndex] === 'Notizen' && <NotesPage />}
-          {pages[currentPageIndex] === 'Kalender' && <CalendarPage />}
-          {pages[currentPageIndex] === 'Einstellungen' && <SettingsPage />}
-        </motion.div>
-      </AnimatePresence>
-
-      {/* Navigation Dots */}
-      <div style={styles.navDots}>
-        {pages.map((_, i) => (
-          <div 
-            key={i} 
-            style={{
-              ...styles.dot, 
-              backgroundColor: i === currentPageIndex ? '#007AFF' : '#CCC'
-            }} 
-          />
-        ))}
-      </div>
-    </div>
-  );
-};
-
-/**
- * Calendar Component with Internal Swipe
- * Handles switching between months/weeks within the grid.
- */
-const CalendarPage = () => {
-  const [viewDate, setViewDate] = useState(new Date());
-
-  const changeMonth = (direction) => {
-    const newDate = new Date(viewDate);
-    newDate.setMonth(viewDate.getMonth() + direction);
-    setViewDate(newDate);
-  };
-
-  return (
-    <div style={styles.content}>
-      <h1>Kalender</h1>
-      <p>{viewDate.toLocaleString('default', { month: 'long', year: 'numeric' })}</p>
-      
-      {/* Calendar Grid with Swipe Detection */}
-      <motion.div 
-        style={styles.calendarGrid}
-        drag="x"
-        dragConstraints={{ left: 0, right: 0 }}
-        onDragEnd={(e, { offset, velocity }) => {
-          const swipe = swipeConfidenceThreshold(offset.x, velocity.x);
-          if (swipe < -swipePower) {
-            changeMonth(1); // Swipe left -> Next Month
-          } else if (swipe > swipePower) {
-            changeMonth(-1); // Swipe right -> Prev Month
-          }
-        }}
-      >
-        {/* Placeholder for Calendar Grid Items */}
-        <div style={styles.gridPlaceholder}>
-          {[...Array(31)].map((_, i) => (
-            <div key={i} style={styles.gridCell}>{i + 1}</div>
-          ))}
-        </div>
-      </motion.div>
-      <p style={{fontSize: '12px', color: '#888'}}>Swipe im Grid für nächsten Monat</p>
-    </div>
-  );
-};
-
-const StartPage = () => (
-  <div style={styles.content}>
-    <h1>Startseite</h1>
-    <p>Willkommen zurück!</p>
-  </div>
-);
-
-const NotesPage = () => (
-  <div style={styles.content}>
-    <h1>Notizen</h1>
-    <textarea style={styles.textarea} placeholder="Schreibe etwas..." />
-  </div>
-);
-
-const SettingsPage = () => (
-  <div style={styles.content}>
-    <h1>Einstellungen</h1>
-  </div>
-);
-
-/**
- * Animation & Swipe Utilities
- */
-const swipeConfidenceThreshold = (offset, velocity) => Math.abs(offset) * velocity;
-const swipePower = 10000;
-
-const pageVariants = {
-  enter: (direction) => ({
-    x: direction > 0 ? 1000 : -1000,
-    opacity: 0
-  }),
-  center: {
-    zIndex: 1,
-    x: 0,
-    opacity: 1
-  },
-  exit: (direction) => ({
-    zIndex: 0,
-    x: direction < 0 ? 1000 : -1000,
-    opacity: 0
-  })
-};
-
-const styles = {
-  container: {
-    width: '100%',
-    height: '100dvh',
-    overflow: 'hidden',
-    position: 'relative',
-    backgroundColor: '#F2F2F7',
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-  },
-  pageWrapper: {
-    position: 'absolute',
-    width: '100%',
-    height: '100%',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  content: {
-    width: '90%',
-    maxWidth: '400px',
-    height: '80%',
-    backgroundColor: 'white',
-    borderRadius: '20px',
-    padding: '20px',
-    boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
-    textAlign: 'center'
-  },
-  calendarGrid: {
-    marginTop: '20px',
-    padding: '10px',
-    backgroundColor: '#FAFAFA',
-    borderRadius: '12px',
-    cursor: 'grab'
-  },
-  gridPlaceholder: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(7, 1fr)',
-    gap: '5px'
-  },
-  gridCell: {
-    padding: '10px 0',
-    fontSize: '14px',
-    border: '1px solid #EEE'
-  },
-  navDots: {
-    position: 'absolute',
-    bottom: '40px',
-    left: '50%',
-    transform: 'translateX(-50%)',
-    display: 'flex',
-    gap: '8px'
-  },
-  dot: {
-    width: '8px',
-    height: '8px',
-    borderRadius: '50%',
-    transition: 'background-color 0.3s'
-  },
-  textarea: {
-    width: '100%',
-    height: '150px',
-    padding: '10px',
-    borderRadius: '8px',
-    border: '1px solid #DDD'
-  }
-};
 
 // --- MAIN APP COMPONENT ---
 
