@@ -70,6 +70,116 @@ const CalendarPage = () => {
   );
 };
 
+const StartPage = () => (
+  <div style={styles.content}>
+    <h1>Startseite</h1>
+    <p>Willkommen zurück!</p>
+  </div>
+);
+
+const NotesPage = () => (
+  <div style={styles.content}>
+    <h1>Notizen</h1>
+    <textarea style={styles.textarea} placeholder="Schreibe etwas..." />
+  </div>
+);
+
+const SettingsPage = () => (
+  <div style={styles.content}>
+    <h1>Einstellungen</h1>
+  </div>
+);
+
+/**
+ * Animation & Swipe Utilities
+ */
+const swipeConfidenceThreshold = (offset, velocity) => Math.abs(offset) * velocity;
+const swipePower = 10000;
+
+const pageVariants = {
+  enter: (direction) => ({
+    x: direction > 0 ? 1000 : -1000,
+    opacity: 0
+  }),
+  center: {
+    zIndex: 1,
+    x: 0,
+    opacity: 1
+  },
+  exit: (direction) => ({
+    zIndex: 0,
+    x: direction < 0 ? 1000 : -1000,
+    opacity: 0
+  })
+};
+
+const styles = {
+  container: {
+    width: '100%',
+    height: '100dvh',
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: '#F2F2F7',
+    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+  },
+  pageWrapper: {
+    position: 'absolute',
+    width: '100%',
+    height: '100%',
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  content: {
+    width: '90%',
+    maxWidth: '400px',
+    height: '80%',
+    backgroundColor: 'white',
+    borderRadius: '20px',
+    padding: '20px',
+    boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
+    textAlign: 'center'
+  },
+  calendarGrid: {
+    marginTop: '20px',
+    padding: '10px',
+    backgroundColor: '#FAFAFA',
+    borderRadius: '12px',
+    cursor: 'grab'
+  },
+  gridPlaceholder: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(7, 1fr)',
+    gap: '5px'
+  },
+  gridCell: {
+    padding: '10px 0',
+    fontSize: '14px',
+    border: '1px solid #EEE'
+  },
+  navDots: {
+    position: 'absolute',
+    bottom: '40px',
+    left: '50%',
+    transform: 'translateX(-50%)',
+    display: 'flex',
+    gap: '8px'
+  },
+  dot: {
+    width: '8px',
+    height: '8px',
+    borderRadius: '50%',
+    transition: 'background-color 0.3s'
+  },
+  textarea: {
+    width: '100%',
+    height: '150px',
+    padding: '10px',
+    borderRadius: '8px',
+    border: '1px solid #DDD'
+  }
+};
+
 // --- CONFIG & CONSTANTS ---
 const RELATIONSHIP_START = new Date(2025, 11, 6); // Dec 6, 2025
 const PREFS_KEY = 'connected_prefs';
