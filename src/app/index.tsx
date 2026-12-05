@@ -437,8 +437,6 @@ const styles = {
   }
 };
 
-export default App;
-
 // --- MAIN APP COMPONENT ---
 
 const Tab = createBottomTabNavigator();
