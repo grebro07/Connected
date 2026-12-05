@@ -112,7 +112,11 @@ function CalendarScreen({ events, onAddEvent, onDeleteEvent, onOpenSettings }) {
   // Month Swipe Handler
   const panResponder = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, gestureState) => Math.abs(gestureState.dx) > 20,
+      onMoveShouldSetPanResponder: (_, gestureState) =>
+        currentPage !== 'Kalender' &&
+        Math.abs(gestureState.dx) > 80 &&
+        Math.abs(gestureState.dy) < 30,
+
       onPanResponderRelease: (_, gestureState) => {
         if (gestureState.dx > 50) setCurrentDate(addMonths(currentDate, -1));
         else if (gestureState.dx < -50) setCurrentDate(addMonths(currentDate, 1));
@@ -177,7 +181,6 @@ function CalendarScreen({ events, onAddEvent, onDeleteEvent, onOpenSettings }) {
       </View>
       
       {renderMonth()}
-      <Text style={styles.hintText}>Swipe im Kalender für nächsten Monat</Text>
 
       {selectedDate && (
         <Modal transparent visible={!!selectedDate} animationType="slide">
@@ -519,13 +522,6 @@ export default function App() {
       <ImageBackground source={getBgSource()} style={styles.fullBg} resizeMode="cover">
         <View style={styles.contentWrapper}>
           {renderCurrentScreen()}
-        </View>
-
-        {/* Navigation Dots (Visual Indicator for Swipe) */}
-        <View style={styles.navDots}>
-          {pages.map((p) => (
-            <View key={p} style={[styles.dotIndicator, currentPage === p && styles.activeDot]} />
-          ))}
         </View>
 
         {/* Bottom Tab Bar */}
