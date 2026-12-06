@@ -24,6 +24,7 @@ import {
   View
 } from 'react-native';
 
+
 // --- CONFIG & CONSTANTS ---
 const RELATIONSHIP_START = new Date(2025, 11, 6); // Dec 6, 2025
 const PREFS_KEY = 'connected_prefs';
@@ -110,16 +111,24 @@ function CalendarScreen({ events, onAddEvent, onDeleteEvent, onOpenSettings }) {
   const allEvents = [...events, ...fixedEvents];
 
   // Month Swipe Handler
-  const panResponder = useRef(
+  const currentDateRef = useRef(currentDate);
+
+  useEffect(() => {
+    currentDateRef.current = currentDate;
+  }, [currentDate]);
+
+  const calendarPanResponder = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, gestureState) =>
-        currentPage !== 'Kalender' &&
         Math.abs(gestureState.dx) > 80 &&
         Math.abs(gestureState.dy) < 30,
 
       onPanResponderRelease: (_, gestureState) => {
-        if (gestureState.dx > 50) setCurrentDate(addMonths(currentDate, -1));
-        else if (gestureState.dx < -50) setCurrentDate(addMonths(currentDate, 1));
+        if (gestureState.dx > 80) {
+          setCurrentDate(addMonths(currentDateRef.current, -1));
+        } else if (gestureState.dx < -80) {
+          setCurrentDate(addMonths(currentDateRef.current, 1));
+        }
       },
     })
   ).current;
@@ -130,7 +139,7 @@ function CalendarScreen({ events, onAddEvent, onDeleteEvent, onOpenSettings }) {
     const days = eachDayOfInterval({ start, end });
 
     return (
-      <View style={styles.calendarGrid} {...panResponder.panHandlers}>
+      <View style={styles.calendarGrid} {...calendarPanResponder.panHandlers}>
         {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(d => (
           <Text key={d} style={styles.dayHeader}>{d}</Text>
         ))}
@@ -381,7 +390,13 @@ export default function App() {
 
   // Global Navigation State
   const pages = ["Kalender", "Start", "Notizen", "Galerie"];
-  const [currentPage, setCurrentPage] = useState("Start");
+  const [currentPage, setCurrentPage] = useState('Start');
+  const currentPageRef = useRef(currentPage);
+
+useEffect(() => {
+  currentPageRef.current = currentPage;
+}, [currentPage]);
+
 
   useEffect(() => {
     loadData();
@@ -470,25 +485,35 @@ export default function App() {
     return null;
   };
 
-  const handleScreenSwipe = (direction) => {
-    const currentIndex = pages.indexOf(currentPage);
-    if (direction === 'left' && currentIndex < pages.length - 1) {
-      setCurrentPage(pages[currentIndex + 1]);
-    } else if (direction === 'right' && currentIndex > 0) {
-      setCurrentPage(pages[currentIndex - 1]);
+    const handleScreenSwipe = (direction) => {
+    const currentIndex = pages.indexOf(currentPageRef.current);
+    const nextIndex =
+      direction === 'left' ? currentIndex + 1 : currentIndex - 1;
+
+    if (nextIndex >= 0 && nextIndex < pages.length) {
+      setCurrentPage(pages[nextIndex]);
     }
   };
 
-  // Global PanResponder for Screen Switching (only active when not swiping inside specific components)
   const screenPanResponder = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, gestureState) => Math.abs(gestureState.dx) > 80 && Math.abs(gestureState.dy) < 30,
+      onMoveShouldSetPanResponder: (_, gestureState) =>
+        currentPageRef.current !== 'Kalender' &&
+        Math.abs(gestureState.dx) > 80 &&
+        Math.abs(gestureState.dy) < 30,
+
       onPanResponderRelease: (_, gestureState) => {
-        if (gestureState.dx > 100) handleScreenSwipe('right');
-        else if (gestureState.dx < -100) handleScreenSwipe('left');
+        if (currentPageRef.current === 'Kalender') return;
+
+        if (gestureState.dx > 80) {
+          handleScreenSwipe('right');
+        } else if (gestureState.dx < -80) {
+          handleScreenSwipe('left');
+        }
       },
     })
   ).current;
+
 
   const renderCurrentScreen = () => {
     switch (currentPage) {
@@ -518,7 +543,12 @@ export default function App() {
   };
 
   return (
-    <View style={styles.mainContainer} {...screenPanResponder.panHandlers}>
+    <View
+  style={styles.mainContainer}
+  {...(currentPage !== 'Kalender'
+    ? screenPanResponder.panHandlers
+    : {})}
+>
       <ImageBackground source={getBgSource()} style={styles.fullBg} resizeMode="cover">
         <View style={styles.contentWrapper}>
           {renderCurrentScreen()}
