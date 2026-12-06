@@ -24,7 +24,6 @@ import {
   View
 } from 'react-native';
 
-
 // --- CONFIG & CONSTANTS ---
 const RELATIONSHIP_START = new Date(2025, 11, 6); // Dec 6, 2025
 const PREFS_KEY = 'connected_prefs';
@@ -393,10 +392,9 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState('Start');
   const currentPageRef = useRef(currentPage);
 
-useEffect(() => {
-  currentPageRef.current = currentPage;
-}, [currentPage]);
-
+  useEffect(() => {
+    currentPageRef.current = currentPage;
+  }, [currentPage]);
 
   useEffect(() => {
     loadData();
@@ -404,23 +402,31 @@ useEffect(() => {
   }, []);
 
   const loadData = async () => {
-    const prefs = await AsyncStorage.getItem(PREFS_KEY);
-    if (prefs) {
-      const p = JSON.parse(prefs);
-      setBgType(p.bgType || 'Standard');
-      setCustomBg(p.customBg || null);
-      setNotifications(p.notifications ?? true);
+    try {
+      const prefs = await AsyncStorage.getItem(PREFS_KEY);
+      if (prefs) {
+        const p = JSON.parse(prefs);
+        setBgType(p.bgType || 'Standard');
+        setCustomBg(p.customBg || null);
+        setNotifications(p.notifications ?? true);
+      }
+      const savedNotes = await AsyncStorage.getItem(NOTES_KEY);
+      if (savedNotes) setNotes(JSON.parse(savedNotes));
+      const savedEvents = await AsyncStorage.getItem(EVENTS_KEY);
+      if (savedEvents) setEvents(JSON.parse(savedEvents));
+      const savedGallery = await AsyncStorage.getItem(GALLERY_KEY);
+      if (savedGallery) setGallery(JSON.parse(savedGallery));
+    } catch (e) {
+      console.log('Error loading data', e);
     }
-    const savedNotes = await AsyncStorage.getItem(NOTES_KEY);
-    if (savedNotes) setNotes(JSON.parse(savedNotes));
-    const savedEvents = await AsyncStorage.getItem(EVENTS_KEY);
-    if (savedEvents) setEvents(JSON.parse(savedEvents));
-    const savedGallery = await AsyncStorage.getItem(GALLERY_KEY);
-    if (savedGallery) setGallery(JSON.parse(savedGallery));
   };
 
   const saveData = async (key, val) => {
-    await AsyncStorage.setItem(key, JSON.stringify(val));
+    try {
+      await AsyncStorage.setItem(key, JSON.stringify(val));
+    } catch (e) {
+      console.log('Error saving data', e);
+    }
   };
 
   const requestPermissions = async () => {
@@ -485,7 +491,7 @@ useEffect(() => {
     return null;
   };
 
-    const handleScreenSwipe = (direction) => {
+  const handleScreenSwipe = (direction) => {
     const currentIndex = pages.indexOf(currentPageRef.current);
     const nextIndex =
       direction === 'left' ? currentIndex + 1 : currentIndex - 1;
@@ -504,7 +510,6 @@ useEffect(() => {
 
       onPanResponderRelease: (_, gestureState) => {
         if (currentPageRef.current === 'Kalender') return;
-
         if (gestureState.dx > 80) {
           handleScreenSwipe('right');
         } else if (gestureState.dx < -80) {
@@ -513,7 +518,6 @@ useEffect(() => {
       },
     })
   ).current;
-
 
   const renderCurrentScreen = () => {
     switch (currentPage) {
@@ -543,12 +547,7 @@ useEffect(() => {
   };
 
   return (
-    <View
-  style={styles.mainContainer}
-  {...(currentPage !== 'Kalender'
-    ? screenPanResponder.panHandlers
-    : {})}
->
+    <View style={styles.mainContainer} {...(currentPage !== 'Kalender' ? screenPanResponder.panHandlers : {})}>
       <ImageBackground source={getBgSource()} style={styles.fullBg} resizeMode="cover">
         <View style={styles.contentWrapper}>
           {renderCurrentScreen()}
@@ -569,49 +568,59 @@ useEffect(() => {
         </View>
       </ImageBackground>
 
-      {/* Modals for Settings & Milestones */}
+      {/* Settings Modal */}
       <Modal visible={showSettings} animationType="slide">
         <View style={styles.settingsPage}>
           <View style={styles.modalHeader}>
             <TouchableOpacity onPress={() => setShowSettings(false)}><MaterialIcons name="arrow-back" size={24} /></TouchableOpacity>
             <Text style={styles.modalTitle}>Einstellungen</Text>
+            <View style={{width: 24}} /> 
           </View>
-          <Text style={styles.bold}>Hintergrund</Text>
-          {['Standard', 'Kitty', 'Blocks'].map(opt => (
-            <TouchableOpacity key={opt} style={[styles.settingOpt, bgType === opt && styles.activeOpt]} onPress={() => {
-              setBgType(opt);
-              saveData(PREFS_KEY, { bgType: opt, customBg, notifications });
+          
+          <ScrollView>
+            <Text style={styles.bold}>Hintergrund</Text>
+            {['Standard', 'Kitty', 'Blocks'].map(opt => (
+              <TouchableOpacity key={opt} style={[styles.settingOpt, bgType === opt && styles.activeOpt]} onPress={() => {
+                setBgType(opt);
+                saveData(PREFS_KEY, { bgType: opt, customBg, notifications });
+              }}>
+                <Text>{opt}</Text>
+              </TouchableOpacity>
+            ))}
+            
+            <TouchableOpacity style={styles.button} onPress={async () => {
+              let res = await ImagePicker.launchImageLibraryAsync({ quality: 0.8 });
+              if (!res.canceled) {
+                setCustomBg(res.assets[0].uri);
+                setBgType('Eigene');
+                saveData(PREFS_KEY, { bgType: 'Eigene', customBg: res.assets[0].uri, notifications });
+              }
             }}>
-              <Text>{opt}</Text>
+              <Text style={styles.buttonText}>Eigenes Bild wählen</Text>
             </TouchableOpacity>
-          ))}
-          <TouchableOpacity style={styles.button} onPress={async () => {
-            let res = await ImagePicker.launchImageLibraryAsync({ quality: 0.8 });
-            if (!res.canceled) {
-              setCustomBg(res.assets[0].uri);
-              setBgType('Eigene');
-              saveData(PREFS_KEY, { bgType: 'Eigene', customBg: res.assets[0].uri, notifications });
-            }
-          }}>
-            <Text style={styles.buttonText}>Eigenes Bild wählen</Text>
-          </TouchableOpacity>
 
-          <View style={styles.rowBetween}>
-            <Text>Benachrichtigungen (10:00 Uhr)</Text>
-            <Switch value={notifications} onValueChange={(v) => {
-              setNotifications(v);
-              scheduleTask(v);
-              saveData(PREFS_KEY, { bgType, customBg, notifications: v });
-            }} />
-          </View>
+            <View style={[styles.rowBetween, { marginTop: 30, borderTopWidth: 1, borderColor: '#eee', paddingTop: 15 }]}>
+              <View>
+                <Text style={styles.bold}>Benachrichtigungen</Text>
+                <Text style={{fontSize: 12, color: 'gray'}}>Tägliche Erinnerung um 10:00 Uhr</Text>
+              </View>
+              <Switch value={notifications} onValueChange={(v) => {
+                setNotifications(v);
+                scheduleTask(v);
+                saveData(PREFS_KEY, { bgType, customBg, notifications: v });
+              }} />
+            </View>
+          </ScrollView>
         </View>
       </Modal>
 
+      {/* Milestones Modal */}
       <Modal visible={showMilestones} animationType="slide">
         <View style={styles.container}>
-           <View style={styles.modalHeader}>
+          <View style={[styles.modalHeader, { backgroundColor: PASTEL_PINK, paddingTop: 50, paddingBottom: 15 }]}>
             <TouchableOpacity onPress={() => setShowMilestones(false)}><MaterialIcons name="arrow-back" size={24} /></TouchableOpacity>
             <Text style={styles.modalTitle}>Meilensteine</Text>
+            <View style={{width: 24}} />
           </View>
           <FlatList 
             data={[1, 3, 6, 9, 12, 18, 24, 30, 36, 42, 48, 54, 60]} 
@@ -688,18 +697,15 @@ const styles = StyleSheet.create({
   galleryItem: { width: '48%', aspectRatio: 1, margin: '1%', borderRadius: 10, overflow: 'hidden' },
   videoPlaceholder: { flex: 1, backgroundColor: '#444', justifyContent: 'center', alignItems: 'center' },
   settingsPage: { flex: 1, padding: 20, paddingTop: 50, backgroundColor: 'white' },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, justifyContent: 'space-between', paddingHorizontal: 10 },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, justifyContent: 'space-between' },
   settingOpt: { padding: 15, borderRadius: 10, borderWidth: 1, borderColor: '#ccc', marginVertical: 5, backgroundColor: 'white' },
   activeOpt: { borderColor: PRIMARY_PINK, backgroundColor: PASTEL_PINK },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 15 },
   milestoneCard: { padding: 15, borderRadius: 10, backgroundColor: '#f0f0f0', marginVertical: 5 },
   screenHeader: { height: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, backgroundColor: PASTEL_PINK, paddingTop: 10 },
   screenHeaderTitle: { fontWeight: 'bold', fontSize: 20 },
-  hintText: { textAlign: 'center', fontSize: 12, color: 'gray', marginTop: 10 },
   bottomBar: { height: 80, flexDirection: 'row', backgroundColor: 'white', borderTopWidth: 1, borderColor: '#eee', paddingBottom: 20 },
   tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   tabText: { fontSize: 10, marginTop: 4 },
-  navDots: { flexDirection: 'row', justifyContent: 'center', position: 'absolute', bottom: 90, width: '100%' },
-  dotIndicator: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(0,0,0,0.2)', marginHorizontal: 4 },
-  activeDot: { backgroundColor: PRIMARY_PINK, width: 20 },
+  homeHeader: { alignItems: 'center', marginBottom: 20 }
 });
