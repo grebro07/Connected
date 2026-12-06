@@ -315,7 +315,7 @@ function NoteScreen({ notes, onAdd, onDelete, onOpenSettings }) {
 function GalleryScreen({ items, onAdd, onDelete, onOpenSettings }) {
   const [folder, setFolder] = useState('Alles');
   const [preview, setPreview] = useState(null);
-  const folders = ['Alles', 'FotM', 'Urlaub', 'Dates'];
+  const folders = ['Alles', 'FotM'];
 
   const filtered = items.filter(i => folder === 'Alles' || i.folder === folder);
 
