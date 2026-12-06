@@ -572,7 +572,7 @@ export default function App() {
       <Modal visible={showSettings} animationType="slide">
         <View style={styles.settingsPage}>
           <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={() => setShowSettings(false)}><MaterialIcons name="arrow-back" size={24} /></TouchableOpacity>
+            <TouchableOpacity onPress={() => setShowSettings(true)}><MaterialIcons name="arrow-back" size={24} /></TouchableOpacity>
             <Text style={styles.modalTitle}>Einstellungen</Text>
             <View style={{width: 24}} /> 
           </View>
